@@ -87,7 +87,7 @@ private data class IslandMediaSnapshot(
 
 /**
  * Zero-lag hardware-accelerated Dynamic Island overlay with cloth-like water-drop bloom,
- * concentric ripple waves, adaptive album glow, seekbar scrubbing, and full transport controls.
+ * adaptive album glow, seekbar scrubbing, and full transport controls.
  * Strictly renders ONLY outside the app when [DynamicIslandConfig.showOutsideAppOnly] is enabled.
  */
 internal class DynamicIslandOverlay(context: Context) : ContextWrapper(context) {
@@ -586,7 +586,7 @@ internal class DynamicIslandOverlay(context: Context) : ContextWrapper(context) 
 
 /**
  * Hardware-accelerated Dynamic Island overlay View featuring asymmetric cloth-like water-drop morphing,
- * concentric ripple rings, specular liquid rim, BitmapShader artwork caching, and full playback gestures.
+ * specular liquid rim, BitmapShader artwork caching, and full playback gestures.
  */
 private class DynamicIslandOverlayView(
     context: Context,
@@ -645,12 +645,9 @@ private class DynamicIslandOverlayView(
 
     // Cloth + Water-Drop animators
     private var morphProgress = 0f
-    private var rippleProgress = 0f
     private var entryProgress = 1f
     private var morphAnimating = false
-    private var rippleAnimating = false
     private var morphAnimator: ValueAnimator? = null
-    private var rippleAnimator: ValueAnimator? = null
     private var entryAnimator: ValueAnimator? = null
     private var rotationAngle = 0f
     private var vsyncScheduled = false
@@ -710,10 +707,6 @@ private class DynamicIslandOverlayView(
     private val equalizerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         strokeCap = Paint.Cap.ROUND
     }
-    private val rippleStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-    }
-    private val rippleBloomPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private val islandBounds = RectF()
     private val collapsedBounds = RectF()
@@ -721,16 +714,17 @@ private class DynamicIslandOverlayView(
     private val artRect = RectF()
     private val tempRect = RectF()
     private val wavePath = Path()
+    private val clipPath = Path()
     private val drawableCache = SparseArray<Drawable>()
 
     // Reusable interpolators
     private val clothFastOutSlowIn = PathInterpolator(0.18f, 0.96f, 0.24f, 1.0f)
-    private val clothCollapseCurve = PathInterpolator(0.32f, 0.0f, 0.20f, 1.0f)
-    private val rippleOutCurve = PathInterpolator(0.14f, 0.86f, 0.28f, 1.0f)
+    private val expandCurve = PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)
+    private val collapseCurve = PathInterpolator(0.4f, 0.0f, 0.2f, 1.0f)
 
     private val vsyncRunnable = Runnable {
         vsyncScheduled = false
-        val needsMoreFrames = isAttachedToWindow && (isPlaying || morphAnimating || rippleAnimating || entryAnimator?.isRunning == true)
+        val needsMoreFrames = isAttachedToWindow && (isPlaying || morphAnimating || entryAnimator?.isRunning == true)
         if (needsMoreFrames) {
             if (isPlaying && cfg.rotatingArtwork) {
                 rotationAngle = (rotationAngle + 0.85f) % 360f
@@ -781,7 +775,7 @@ private class DynamicIslandOverlayView(
         this.isShuffleEnabled = isShuffle
         this.repeatMode = repeatMode
         this.isFavorite = isFavorite
-        if (isPlaying || morphAnimating || rippleAnimating) scheduleVsync()
+        if (isPlaying || morphAnimating) scheduleVsync()
         invalidate()
     }
 
@@ -815,7 +809,6 @@ private class DynamicIslandOverlayView(
             return
         }
         entryProgress = 0.01f
-        triggerRippleWave()
         entryAnimator = ValueAnimator.ofFloat(0.01f, 1f).apply {
             duration = 380L
             interpolator = clothFastOutSlowIn
@@ -836,11 +829,8 @@ private class DynamicIslandOverlayView(
     fun collapseImmediate() {
         morphAnimator?.removeAllListeners()
         morphAnimator?.cancel()
-        rippleAnimator?.cancel()
         morphAnimating = false
-        rippleAnimating = false
         morphProgress = 0f
-        rippleProgress = 0f
         expanded = false
         onExpandedChanged(false) {}
         invalidate()
@@ -849,12 +839,10 @@ private class DynamicIslandOverlayView(
     fun cancelAnimationsAndCollapse() {
         morphAnimator?.removeAllListeners()
         morphAnimator?.cancel()
-        rippleAnimator?.cancel()
         entryAnimator?.cancel()
         removeCallbacks(vsyncRunnable)
         vsyncScheduled = false
         morphAnimating = false
-        rippleAnimating = false
         morphProgress = 0f
         expanded = false
     }
@@ -868,7 +856,7 @@ private class DynamicIslandOverlayView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (isPlaying || morphAnimating || rippleAnimating) scheduleVsync()
+        if (isPlaying || morphAnimating) scheduleVsync()
     }
 
     override fun onDetachedFromWindow() {
@@ -882,10 +870,8 @@ private class DynamicIslandOverlayView(
         val bitmap = Bitmap.createBitmap(widthPx.coerceAtLeast(1), heightPx.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
         val wasFull = windowIsFull
         val wasHidden = contentHidden
-        val wasRippling = rippleAnimating
         windowIsFull = false
         contentHidden = false
-        rippleAnimating = false
         snapshotWidth = bitmap.width
         try {
             draw(Canvas(bitmap))
@@ -893,7 +879,6 @@ private class DynamicIslandOverlayView(
             snapshotWidth = 0
             windowIsFull = wasFull
             contentHidden = wasHidden
-            rippleAnimating = wasRippling
             updateBounds()
         }
         return bitmap
@@ -912,17 +897,9 @@ private class DynamicIslandOverlayView(
             canvas.scale(entryScale, entryScale, pivotX, pivotY)
         }
 
-        val collapsedRadius = islandBounds.height() / 2f
-        val corner = if (!expanded && morphProgress <= 0.001f) {
-            collapsedRadius
-        } else {
-            lerp(collapsedRadius, cfg.bubbleCurvatureDp.toFloat().dp, morphProgress.coerceIn(0f, 1f))
-        }
-
-        // 1. Concentric Water-Drop Ripples behind/around island bloom
-        if (cfg.waterDropEffect && rippleAnimating && rippleProgress > 0f) {
-            drawWaterRipples(canvas)
-        }
+        val restingHeight = collapsedHeightDp.toFloat().dp
+        val corner = lerp(restingHeight / 2f, cfg.bubbleCurvatureDp.toFloat().dp, morphProgress)
+            .coerceAtMost(islandBounds.height() / 2f)
 
         // 2. Main Water-Bubble Base
         canvas.drawRoundRect(islandBounds, corner, corner, bgPaint)
@@ -963,7 +940,7 @@ private class DynamicIslandOverlayView(
         // 4. Water-Drop Soft Core Bloom + Glass Specular Top Sheen (zero alloc per-frame cache)
         if (cfg.liquidSheen) {
             val topHighlightH = (islandBounds.height() * 0.34f).coerceIn(10f.dp, 64f.dp)
-            val sheenAlpha = if (morphProgress > 0.3f) 32 else 22
+            val sheenAlpha = lerp(22f, 32f, morphProgress).toInt()
             val sKey = (islandBounds.top.roundToInt().toLong() shl 32) xor
                 (topHighlightH.roundToInt().toLong() shl 10) xor
                 sheenAlpha.toLong()
@@ -992,74 +969,55 @@ private class DynamicIslandOverlayView(
 
         // 6. Cross-fade between Collapsed Pill Content and Expanded Bubble Content
         val contentCheckpoint = canvas.save()
-        canvas.translate(islandBounds.left, islandBounds.top)
-        if (morphProgress < 0.36f) {
-            val alpha = ((0.36f - morphProgress) / 0.36f * 255f).toInt().coerceIn(0, 255)
+        clipPath.rewind()
+        clipPath.addRoundRect(islandBounds, corner, corner, Path.Direction.CW)
+        canvas.clipPath(clipPath)
+        if (morphProgress < 0.22f) {
+            val alpha = ((0.22f - morphProgress) / 0.22f * 255f).toInt().coerceIn(0, 255)
+            val cp = canvas.save()
+            canvas.translate(islandBounds.left, islandBounds.top)
             drawCollapsedContent(canvas, alpha)
+            canvas.restoreToCount(cp)
         }
-        if (morphProgress > 0.28f) {
-            val alpha = ((morphProgress - 0.28f) / 0.72f * 255f).toInt().coerceIn(0, 255)
-            drawExpandedContent(canvas, alpha)
+        if (morphProgress > 0.3f) {
+            val alpha = ((morphProgress - 0.3f) / 0.55f * 255f).toInt().coerceIn(0, 255)
+            // Lay out once at the final size and scale it, so nothing re-wraps or slides per frame.
+            val fullW = expandedBounds.width()
+            val scale = islandBounds.width() / fullW
+            canvas.translate(islandBounds.centerX() - fullW * scale / 2f, islandBounds.top)
+            canvas.scale(scale, scale)
+            drawExpandedContent(canvas, fullW, alpha)
         }
         canvas.restoreToCount(contentCheckpoint)
         canvas.restoreToCount(entryCheckpoint)
     }
 
-    private fun drawWaterRipples(canvas: Canvas) {
-        val rp = rippleProgress.coerceIn(0f, 1f)
-        val cx = islandBounds.centerX()
-        val cy = islandBounds.top + islandBounds.height() * 0.46f
-
-        val wave1Radius = lerp(24f.dp, islandBounds.width().coerceAtLeast(220f.dp) * 0.72f, rp)
-        val alpha1 = ((1f - rp) * (1f - rp) * 140f).toInt().coerceIn(0, 255)
-        if (alpha1 > 0) {
-            rippleStrokePaint.color = Color.argb(alpha1, 255, 255, 255)
-            rippleStrokePaint.strokeWidth = (3.2f * (1f - rp) + 0.6f).dp
-            canvas.drawCircle(cx, cy, wave1Radius, rippleStrokePaint)
-        }
-
-        val wave2P = ((rp - 0.16f) / 0.84f).coerceIn(0f, 1f)
-        if (wave2P > 0f) {
-            val wave2Radius = lerp(16f.dp, islandBounds.width().coerceAtLeast(200f.dp) * 0.58f, wave2P)
-            val alpha2 = ((1f - wave2P) * (1f - wave2P) * 95f).toInt().coerceIn(0, 255)
-            if (alpha2 > 0) {
-                rippleStrokePaint.color = Color.argb(alpha2, 255, 255, 255)
-                rippleStrokePaint.strokeWidth = (2.4f * (1f - wave2P) + 0.5f).dp
-                canvas.drawCircle(cx, cy, wave2Radius, rippleStrokePaint)
-            }
-        }
-
-        val bloomAlpha = ((1f - rp) * 44f).toInt().coerceIn(0, 80)
-        if (bloomAlpha > 0) {
-            rippleBloomPaint.color = Color.argb(bloomAlpha, 255, 255, 255)
-            canvas.drawCircle(cx, cy, lerp(14f.dp, islandBounds.width() * 0.40f, rp), rippleBloomPaint)
-        }
-    }
-
     private fun drawCollapsedContent(canvas: Canvas, alpha: Int) {
         val w = islandBounds.width()
         val h = islandBounds.height()
+        val restingW = if (windowIsFull) collapsedBounds.width() else w
+        val restingH = minOf(h, collapsedHeightDp.toFloat().dp)
 
-        if (w <= 54f.dp) {
+        if (restingW <= 54f.dp) {
             val pad = 3.5f.dp
             artRect.set(pad, pad, w - pad, h - pad)
             drawShaderArtwork(canvas, artRect, (h - pad * 2f) / 2f, rotate = true, alpha = alpha)
             return
         }
 
-        val artSize = (h - 8f.dp).coerceAtLeast(16f.dp)
+        val artSize = (restingH - 8f.dp).coerceAtLeast(16f.dp)
         val artTop = (h - artSize) / 2f
-        val artLeft = if (w < 112f.dp) 4f.dp else 6f.dp
+        val artLeft = if (restingW < 112f.dp) 4f.dp else 6f.dp
         artRect.set(artLeft, artTop, artLeft + artSize, artTop + artSize)
         drawShaderArtwork(canvas, artRect, artSize / 2f, rotate = true, alpha = alpha)
 
-        if (w >= 145f.dp && !cfg.showVisualizer) {
+        if (restingW >= 145f.dp && !cfg.showVisualizer) {
             miniTitlePaint.alpha = alpha
             val maxChars = ((w - artRect.right - 20f.dp) / 6.8f.dp).toInt().coerceAtLeast(6)
             val label = ellipsize(titleText, maxChars)
             val textY = h / 2f + 4.2f.dp
             canvas.drawText(label, artRect.right + 8f.dp, textY, miniTitlePaint)
-        } else if (w >= 175f.dp && cfg.showVisualizer) {
+        } else if (restingW >= 175f.dp && cfg.showVisualizer) {
             miniTitlePaint.alpha = (alpha * 0.90f).toInt()
             val maxChars = ((w - artRect.right - 48f.dp) / 6.8f.dp).toInt().coerceAtLeast(5)
             val label = ellipsize(titleText, maxChars)
@@ -1077,8 +1035,7 @@ private class DynamicIslandOverlayView(
         }
     }
 
-    private fun drawExpandedContent(canvas: Canvas, alpha: Int) {
-        val w = islandBounds.width()
+    private fun drawExpandedContent(canvas: Canvas, w: Float, alpha: Int) {
         if (w < 140f.dp) return
 
         // Top Pull Indicator pill hint (subtle swipe-up affordability)
@@ -1093,9 +1050,9 @@ private class DynamicIslandOverlayView(
 
         titlePaint.alpha = alpha
         subPaint.alpha = (alpha * 0.72f).toInt()
-        val textMaxChars = ((w - 156f.dp) / 8.2f.dp).toInt().coerceIn(12, 32)
-        canvas.drawText(ellipsize(titleText, textMaxChars), 88f.dp, 46f.dp, titlePaint)
-        canvas.drawText(ellipsize(artistText.ifBlank { "iTune" }, textMaxChars + 6), 88f.dp, 66f.dp, subPaint)
+        val textWidth = (w - 88f.dp - 76f.dp).coerceAtLeast(40f.dp)
+        canvas.drawText(fitText(titleText, titlePaint, textWidth), 88f.dp, 46f.dp, titlePaint)
+        canvas.drawText(fitText(artistText.ifBlank { "iTune" }, subPaint, textWidth), 88f.dp, 66f.dp, subPaint)
 
         // Right Header: Favorite Star + Visualizer
         val starIcon = if (isFavorite) R.drawable.ic_star_filled else R.drawable.ic_star_outline
@@ -1245,7 +1202,7 @@ private class DynamicIslandOverlayView(
         alpha: Int,
     ) {
         val bars = if (compact) floatArrayOf(6f, 12f, 17f, 10f, 14f) else floatArrayOf(8f, 15f, 21f, 12f, 17f)
-        val availH = if (compact) (islandBounds.height() - 10f.dp).coerceAtLeast(8f.dp) else 22f.dp
+        val availH = if (compact) (minOf(islandBounds.height(), collapsedHeightDp.toFloat().dp) - 10f.dp).coerceAtLeast(8f.dp) else 22f.dp
         val scale = if (compact) (availH / 20f.dp).coerceIn(0.45f, 1f) else 1f
         val barStroke = if (compact) (2.1f * scale).coerceAtLeast(1.5f).dp else 2.6f.dp
         val gap = if (compact) (3.6f * scale).coerceAtLeast(2.5f).dp else 4.4f.dp
@@ -1318,16 +1275,11 @@ private class DynamicIslandOverlayView(
         val expTop = maxOf(offsetYDp.coerceIn(6, 120).toFloat().dp, minStatusClearTop) + dragSwipeY
         expandedBounds.set(expLeft, expTop, expLeft + expW, expTop + 190f.dp)
 
-        // Cloth-like dual-axis fluid stretch
-        val raw = morphProgress.coerceIn(0f, 1.15f)
-        val elasticity = cfg.bubbleElasticity.coerceIn(0.6f, 1.4f)
-        val pY = (raw + sin(raw.coerceIn(0f, 1f) * PI).toFloat() * 0.055f * elasticity)
-        val pX = ((raw - 0.04f) / 0.96f).coerceIn(0f, 1.12f)
-
-        val curW = lerpUnclamped(collapsedBounds.width(), expandedBounds.width(), pX).coerceAtLeast(colW * 0.85f)
-        val curH = lerpUnclamped(collapsedBounds.height(), expandedBounds.height(), pY).coerceAtLeast(colH * 0.85f)
-        val curCx = lerpUnclamped(collapsedBounds.centerX(), expandedBounds.centerX(), pX)
-        val curTop = lerpUnclamped(collapsedBounds.top, expandedBounds.top, pY)
+        val p = morphProgress.coerceIn(0f, 1f)
+        val curW = lerp(collapsedBounds.width(), expandedBounds.width(), p)
+        val curH = lerp(collapsedBounds.height(), expandedBounds.height(), p)
+        val curCx = lerp(collapsedBounds.centerX(), expandedBounds.centerX(), p)
+        val curTop = lerp(collapsedBounds.top, expandedBounds.top, p)
 
         islandBounds.set(curCx - curW / 2f, curTop, curCx + curW / 2f, curTop + curH)
     }
@@ -1468,18 +1420,11 @@ private class DynamicIslandOverlayView(
     }
 
     private fun runExpandMorph() {
-        if (cfg.waterDropEffect) triggerRippleWave()
-        val duration = (420f / cfg.bubbleElasticity.coerceIn(0.6f, 1.4f)).toLong().coerceIn(280L, 520L)
-        val overshoot = if (cfg.waterDropEffect) 0.055f * cfg.bubbleElasticity else 0f
         startMorphAnimator(
             from = morphProgress,
             to = 1f,
-            durationMs = duration,
-            interpolator = if (overshoot > 0f) {
-                android.view.animation.OvershootInterpolator(0.85f * cfg.bubbleElasticity)
-            } else {
-                clothFastOutSlowIn
-            },
+            durationMs = morphDurationMs(380f),
+            interpolator = expandCurve,
         ) {
             morphProgress = 1f
             morphAnimating = false
@@ -1488,13 +1433,11 @@ private class DynamicIslandOverlayView(
     }
 
     private fun collapseWithWaterDrop() {
-        if (cfg.waterDropEffect) triggerRippleWave()
-        val duration = (280f / cfg.bubbleElasticity.coerceIn(0.6f, 1.4f)).toLong().coerceIn(200L, 380L)
         startMorphAnimator(
-            from = morphProgress.coerceAtLeast(0.01f),
+            from = morphProgress,
             to = 0f,
-            durationMs = duration,
-            interpolator = clothCollapseCurve,
+            durationMs = morphDurationMs(320f),
+            interpolator = collapseCurve,
         ) {
             morphProgress = 0f
             morphAnimating = false
@@ -1504,28 +1447,8 @@ private class DynamicIslandOverlayView(
         }
     }
 
-    private fun triggerRippleWave() {
-        rippleAnimator?.cancel()
-        rippleAnimating = true
-        rippleProgress = 0f
-        scheduleVsync()
-        rippleAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 620L
-            interpolator = rippleOutCurve
-            addUpdateListener {
-                rippleProgress = it.animatedValue as Float
-                invalidate()
-            }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    rippleAnimating = false
-                    rippleProgress = 0f
-                    invalidate()
-                }
-            })
-            start()
-        }
-    }
+    private fun morphDurationMs(base: Float): Long =
+        (base / cfg.bubbleElasticity.coerceIn(0.6f, 1.4f)).toLong().coerceIn(260L, 520L)
 
     private fun startMorphAnimator(
         from: Float,
@@ -1560,12 +1483,15 @@ private class DynamicIslandOverlayView(
         return "%d:%02d".format(total / 60L, total % 60L)
     }
 
+    private fun fitText(text: String, paint: Paint, maxWidth: Float): String {
+        if (paint.measureText(text) <= maxWidth) return text
+        val count = paint.breakText(text, true, maxWidth - paint.measureText("…"), null)
+        return text.take(count).trimEnd() + "…"
+    }
+
     private fun ellipsize(s: String, maxChars: Int): String =
         if (s.length <= maxChars) s else s.take((maxChars - 1).coerceAtLeast(1)) + "…"
 
     private fun lerp(a: Float, b: Float, f: Float): Float =
         a + (b - a) * f.coerceIn(0f, 1f)
-
-    private fun lerpUnclamped(a: Float, b: Float, f: Float): Float =
-        a + (b - a) * f
 }
