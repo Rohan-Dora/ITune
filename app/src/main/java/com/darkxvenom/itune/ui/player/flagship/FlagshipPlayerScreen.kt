@@ -11,6 +11,7 @@
 
 package com.darkxvenom.itune.ui.player.flagship
 
+import androidx.compose.ui.draw.drawWithContent
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -464,36 +465,33 @@ fun FlagshipPlayerScreen(
                     shape = sheetClipShape
                     clip = sp < 0.999f || cornerPx > 0.5f
                 }
+                // Glass edge that travels with the morphing window.
+                .drawWithContent {
+                    drawContent()
+                    val sp = sheetProgressProvider().coerceIn(0f, 1f)
+                    if (sp < 0.999f) {
+                        val corner = lerp(FlagshipMiniCornerRadius, 0.dp, smoothstep((sp / 0.85f).coerceIn(0f, 1f))).toPx()
+                        val top = lerpF(miniTopPx, 0f, sp)
+                        val height = lerpF(miniHeightActualPx, fullHeightPx, sp)
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.40f), Color.White.copy(alpha = 0.08f)),
+                                startY = top,
+                                endY = top + height,
+                            ),
+                            topLeft = Offset(lerpF(miniLeftPx, 0f, sp), top),
+                            size = Size(lerpF(miniWidthPx, fullWidthPx, sp), height),
+                            cornerRadius = CornerRadius(corner, corner),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
+                            alpha = 1f - sp,
+                        )
+                    }
+                }
                 .toggleCanvasControlsOnTap(
                     enabled = canMinimizePlayer,
                     onToggle = { controlsMinimized = !controlsMinimized },
                 ),
         ) {
-            // ── Layer 1: Mini pill glass shell during sp <= 0.14f handover ──
-            if (spBelow50) {
-                Box(
-                    modifier = Modifier
-                        .size(
-                            width = with(density) { miniWidthPx.coerceAtLeast(1f).toDp() },
-                            height = with(density) { miniHeightActualPx.coerceAtLeast(1f).toDp() },
-                        )
-                        .graphicsLayer {
-                            val sp = sheetProgressProvider().coerceIn(0f, 1f)
-                            translationX = lerpF(miniLeftPx, 0f, sp)
-                            translationY = lerpF(miniTopPx, 0f, sp)
-                            alpha = (1f - sp / 0.16f).coerceIn(0f, 1f)
-                        }
-                        .flagshipFrostedChromeGlass(
-                            shape = RoundedCornerShape(FlagshipMiniCornerRadius),
-                            tintColor = Color(0xFF131313),
-                            tintAlpha = 0.88f,
-                            outlineAlpha = 0.05f,
-                            outlineWidthPx = 2f,
-                            grainAlpha = 0.45f,
-                        ),
-                )
-            }
-
             // ── Layer 2: Captured Optical Stack (Backdrop + Reflection + Veil + CoverBox w/ Carousel Swipe) ──
             Box(
                 modifier = Modifier

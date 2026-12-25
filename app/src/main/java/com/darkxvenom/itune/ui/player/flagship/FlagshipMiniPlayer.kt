@@ -11,6 +11,7 @@
 
 package com.darkxvenom.itune.ui.player.flagship
 
+import com.darkxvenom.itune.ui.components.glassRim
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -163,7 +164,9 @@ fun FlagshipMiniPlayerBar(
                         )
                         .then(
                             if (liquidGlassBackdrop != null) {
-                                Modifier.liquidGlass(pillShape, backdropOverride = liquidGlassBackdrop)
+                                Modifier
+                                    .liquidGlass(pillShape, backdropOverride = liquidGlassBackdrop)
+                                    .glassRim(pillShape)
                             } else {
                                 Modifier.flagshipFrostedChromeGlass(
                                     shape = pillShape,

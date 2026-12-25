@@ -104,7 +104,9 @@ fun FloatingMiniPlayer(
             .height(54.dp)
             .then(
                 if (liquidGlassBackdrop != null) {
-                    Modifier.liquidGlass(CircleShape, backdropOverride = liquidGlassBackdrop)
+                    Modifier
+                        .liquidGlass(CircleShape, backdropOverride = liquidGlassBackdrop)
+                        .glassRim(CircleShape)
                 } else {
                     Modifier
                         .shadow(

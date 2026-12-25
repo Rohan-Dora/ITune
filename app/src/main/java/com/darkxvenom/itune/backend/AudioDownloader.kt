@@ -536,7 +536,15 @@ object AudioDownloader {
                 if (resolvedOpt == null) {
                     Log.e(TAG, "No downloadable stream found for '${item.track.title}'")
                 } else {
-                    task.resolvedOption = resolvedOpt
+                    // Only YouTube links are swapped; other sources keep their own URL.
+                    val directUrl = if ("googlevideo.com" in resolvedOpt.streamUrl) {
+                        PlayerFallback.directAudioUrl(
+                            videoId = item.track.id,
+                            mp4 = resolvedOpt.extension == "m4a",
+                            targetKbps = resolvedOpt.bitrateKbps,
+                        )
+                    } else null
+                    task.resolvedOption = directUrl?.let { resolvedOpt.copy(streamUrl = it) } ?: resolvedOpt
                     performAudioDownload(context, task)
                     completedCount.incrementAndGet()
                     lastFinishedTitle = item.track.title
@@ -802,7 +810,7 @@ object AudioDownloader {
         try {
             val probeReq = Request.Builder()
                 .url(streamUrl)
-                .header("User-Agent", Net.USER_AGENT)
+                .header("User-Agent", PlayerFallback.userAgentFor(streamUrl))
                 .header("Range", "bytes=0-0")
                 .build()
             Net.client.newCall(probeReq).execute().use { resp ->
@@ -883,7 +891,7 @@ object AudioDownloader {
                                 val reqStart = chunkBaseStart + alreadyInChunk
                                 val chunkReq = Request.Builder()
                                     .url(streamUrl)
-                                    .header("User-Agent", Net.USER_AGENT)
+                                    .header("User-Agent", PlayerFallback.userAgentFor(streamUrl))
                                     .header("Range", "bytes=$reqStart-$chunkEnd")
                                     .build()
 
@@ -967,7 +975,7 @@ object AudioDownloader {
 
             val reqBuilder = Request.Builder()
                 .url(streamUrl)
-                .header("User-Agent", Net.USER_AGENT)
+                .header("User-Agent", PlayerFallback.userAgentFor(streamUrl))
 
             if (bytesWritten > 0L) {
                 reqBuilder.header("Range", "bytes=$bytesWritten-")

@@ -28,6 +28,37 @@ object PlayerFallback {
     private const val CLIENT_VERSION = "1.02"
     private const val USER_AGENT = "com.google.ios.youtube/1.02 (RealityDevice14,1; U; CPU visionOS 25_6_0 like Mac OS X)"
 
+    /**
+     * Plain audio URL from the VISIONOS client. These need no proof-of-origin token, so they
+     * do not start returning 403 after the first megabyte.
+     */
+    fun directAudioUrl(videoId: String, mp4: Boolean, targetKbps: Int): String? = runCatching {
+        val answer = ask(JSONObject().put("videoId", videoId), JSONObject().put("visitorData", visitorData()))
+        val formats = answer.getJSONObject("streamingData").getJSONArray("adaptiveFormats")
+        val wanted = if (mp4) "audio/mp4" else "audio/webm"
+        (0 until formats.length())
+            .map { formats.getJSONObject(it) }
+            .filter { it.optString("mimeType").startsWith(wanted) && it.optString("url").isNotEmpty() }
+            .filter { it.optJSONObject("audioTrack")?.optBoolean("audioIsDefault") != false }
+            .minByOrNull { kotlin.math.abs(it.optInt("averageBitrate", it.optInt("bitrate")) / 1000 - targetKbps) }
+            ?.optString("url")
+    }.onFailure { Log.w("PlayerFallback", "no direct audio for $videoId", it) }.getOrNull()
+
+    /** Media requests must use the user agent of the client that produced the URL. */
+    fun userAgentFor(url: String): String = if ("c=VISIONOS" in url) USER_AGENT else Net.USER_AGENT
+
+    private fun visitorData(): String = runCatching {
+        val client = JSONObject().put("clientName", "WEB").put("clientVersion", "2.20260101.00.00")
+        val body = JSONObject().put("context", JSONObject().put("client", client))
+        val request = okhttp3.Request.Builder()
+            .url("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false")
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        Net.client.newCall(request).execute().use {
+            JSONObject(it.body!!.string()).getJSONObject("responseContext").getString("visitorData")
+        }
+    }.getOrDefault("")
+
     private fun isReel(url: String) = "/youtubei/v1/reel/reel_item_watch" in url
     private fun isVisionOs(url: String) = "youtubei.googleapis.com/youtubei/v1/player" in url
 

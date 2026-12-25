@@ -1615,11 +1615,15 @@ fun HomeScreen(
                         }
                     )
 
-                val sheetStarted by remember(sheetMorph) {
-                    derivedStateOf { sheetMorph.progress.value > 0.001f }
-                }
                 val hasActiveModuleMini =
                     com.darkxvenom.itune.modules.skin.ActiveSkin.mini?.mini?.blocks?.isNotEmpty() == true
+                // Flagship fades out over the real glass pill, so bring the pill back before the sheet lands.
+                val handoffAt = if (settingsState.playerStyle == SettingsStore.PLAYER_STYLE_FLAGSHIP &&
+                    !hasActiveModuleMini
+                ) FLAGSHIP_HANDOFF else 0.001f
+                val sheetStarted by remember(sheetMorph, handoffAt) {
+                    derivedStateOf { sheetMorph.progress.value > handoffAt }
+                }
                 if (settingsState.playerStyle == SettingsStore.PLAYER_STYLE_FLAGSHIP && !hasActiveModuleMini) {
                     FlagshipMiniPlayerBar(
                         track = realTrack,
@@ -1862,7 +1866,8 @@ fun HomeScreen(
                                 }
                             }
                             .graphicsLayer {
-                                alpha = if (sheetMorph.progress.value > 0.0005f) 1f else 0f
+                                val t = (sheetMorph.progress.value / FLAGSHIP_HANDOFF).coerceIn(0f, 1f)
+                                alpha = if (sheetMorph.progress.value > 0.0005f) t * t * (3f - 2f * t) else 0f
                             }
                             .sheetMorphDrag(
                                 morph = sheetMorph,
@@ -2233,3 +2238,6 @@ private fun HomeFeedShelfRow(
         )
     }
 }
+
+/** Sheet progress below which the flagship player cross-fades into the mini player pill. */
+private const val FLAGSHIP_HANDOFF = 0.2f

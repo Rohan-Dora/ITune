@@ -134,11 +134,11 @@ class SheetMorph(
         const val FLING_PX_PER_S = 350f
         const val DISMISS_FROM_FULL = 0.15f
         const val EXPAND_FROM_MINI = 0.15f
-        private const val GENTLE_SETTLE_OMEGA = 8.94f
+        private const val GENTLE_SETTLE_OMEGA = 18f
         private const val GENTLE_MAX_OMEGA = 42f
         val settleSpec = spring<Float>(dampingRatio = 0.86f, stiffness = 650f, visibilityThreshold = 0.0005f)
         val closeSpec = spring<Float>(dampingRatio = 1f, stiffness = 650f, visibilityThreshold = 0.0005f)
-        val gentleTapSpec = spring<Float>(dampingRatio = 0.96f, stiffness = 85f, visibilityThreshold = 0.0005f)
+        val gentleTapSpec = spring<Float>(dampingRatio = 1f, stiffness = 320f, visibilityThreshold = 0.001f)
     }
 }
 

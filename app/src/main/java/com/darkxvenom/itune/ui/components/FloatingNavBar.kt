@@ -182,16 +182,11 @@ fun FloatingNavBar(
     // Dynamic morphing:
     // 1. Normal resting shade: subtle inside-dock oval capsule (56dp x 42dp) with red text/icon
     // 2. Tap-and-hold glassy bubble: sleek, compact, organic liquid lens sized to fit comfortably inside the dock
-    val currentBubbleWidthDp by animateDpAsState(
-        targetValue = if (isHolding) 66.dp else 56.dp,
+    // Same gap on every side keeps the pill concentric with the dock capsule.
+    val bubbleInset by animateDpAsState(
+        targetValue = if (isHolding) 2.dp else 4.dp,
         animationSpec = tween(durationMillis = 160),
-        label = "BubbleWidth"
-    )
-
-    val currentBubbleHeightDp by animateDpAsState(
-        targetValue = if (isHolding) 48.dp else 42.dp,
-        animationSpec = tween(durationMillis = 160),
-        label = "BubbleHeight"
+        label = "BubbleInset"
     )
 
     val holdingProgress by animateFloatAsState(
@@ -202,27 +197,21 @@ fun FloatingNavBar(
 
     val tabCount = 4
     val slotWidthPx = if (dockWidthPx > 0f) dockWidthPx / tabCount else 0f
-    val bubbleWidthPx = with(density) { currentBubbleWidthDp.toPx() }
+    val currentBubbleWidthDp = (with(density) { slotWidthPx.toDp() } - bubbleInset * 2).coerceAtLeast(0.dp)
+    val currentBubbleHeightDp = dockHeight - bubbleInset * 2
 
-    val activeSlot = if (isHolding) hoveredIndex else (selectedTab?.ordinal ?: 0)
-    val slotCenterX = if (slotWidthPx > 0f) activeSlot * slotWidthPx + slotWidthPx / 2f else 0f
-    val restingX = slotCenterX - bubbleWidthPx / 2f
-
-    val targetBubbleX = if (isHolding) {
-        (dragFingerX - bubbleWidthPx / 2f).coerceIn(0f, dockWidthPx - bubbleWidthPx)
+    val activeSlot = if (isHolding) hoveredIndex else (selectedTab?.ordinal ?: hoveredIndex)
+    val targetSlot = if (isHolding && slotWidthPx > 0f) {
+        (dragFingerX / slotWidthPx - 0.5f).coerceIn(0f, (tabCount - 1).toFloat())
     } else {
-        restingX
+        activeSlot.toFloat()
     }
-
-    val currentBubbleX by animateFloatAsState(
-        targetValue = targetBubbleX,
-        animationSpec = if (isHolding) {
-            spring(dampingRatio = 0.85f, stiffness = 750f)
-        } else {
-            spring(dampingRatio = 0.65f, stiffness = 380f)
-        },
-        label = "BubbleX"
+    val animatedSlot by animateFloatAsState(
+        targetValue = targetSlot,
+        animationSpec = spring(dampingRatio = 1f, stiffness = if (isHolding) 750f else 500f),
+        label = "BubbleSlot"
     )
+    val currentBubbleX = animatedSlot * slotWidthPx + with(density) { bubbleInset.toPx() }
 
     val targetAlpha = when {
         isSearchActive -> 0.0f
@@ -387,6 +376,15 @@ fun FloatingNavBar(
                                     },
                                     onDrawSurface = { drawRect(Color.White.copy(alpha = 0.05f * holdingProgress)) },
                                 )
+                            } else if (glass) {
+                                Modifier
+                                    .liquidGlass(RoundedCornerShape(percent = 50), backdropOverride = liquidGlassBackdrop)
+                                    .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(percent = 50))
+                                    .border(
+                                        0.8.dp,
+                                        Brush.verticalGradient(listOf(Color.White.copy(0.30f), Color.White.copy(0.06f))),
+                                        RoundedCornerShape(percent = 50)
+                                    )
                             } else {
                                 Modifier
                                     .shadow(
