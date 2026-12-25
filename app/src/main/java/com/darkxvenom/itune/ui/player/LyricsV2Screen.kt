@@ -12,6 +12,7 @@
 package com.darkxvenom.itune.ui.player
 
 
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.res.stringResource
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -310,7 +311,8 @@ internal fun AirBeatsLyricsV2Content(
                 pos
             }
             scrollFocusIndex = findCurrentLineIndex(entriesWithWords, scrollProbe)
-            delay(16L)
+            // Follow the display refresh while playing; idle gently when paused.
+            if (MusicPlayerState.isPlaying || sliderPos != null) withFrameNanos { } else delay(100L)
         }
     }
 
@@ -675,7 +677,8 @@ internal fun AirBeatsLyricsV2Content(
                             words = item.words,
                             isActive = isActive,
                             isPast = isPast,
-                            currentPositionMs = currentPositionMs,
+                            // Only the active line reads the live clock.
+                            currentPositionMs = if (isActive) currentPositionMs else if (isPast) Long.MAX_VALUE else 0L,
                             textColor = textColor,
                             inactiveAlpha = inactiveAlpha,
                             baseFontSize = lyricsTextSize,

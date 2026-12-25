@@ -12,6 +12,7 @@
 package com.darkxvenom.itune.ui.components
 
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -108,8 +109,12 @@ fun SmoothHomeAppear(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val progress = remember(key) { Animatable(0f) }
+    // Saved across LazyColumn disposal, so a shelf animates in only once.
+    var shown by rememberSaveable(key?.toString()) { mutableStateOf(false) }
+    val progress = remember(key) { Animatable(if (shown) 1f else 0f) }
     LaunchedEffect(key) {
+        if (shown) return@LaunchedEffect
+        shown = true
         if (index > 0) {
             delay((index.coerceAtMost(5) * 28L))
         }

@@ -63,48 +63,7 @@ internal fun AppleConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-        ),
-    ) {
-        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            dialogWindow?.let { window ->
-                window.setDimAmount(0.34f)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                }
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth(0.86f)
-                    .widthIn(max = 360.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {}
-                    .shadow(32.dp, RoundedCornerShape(26.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(Color.Black)
-                    .border(BorderStroke(0.8.dp, Color.White.copy(alpha = 0.16f)), RoundedCornerShape(26.dp)),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+    com.darkxvenom.itune.ui.components.ITuneSheet(onDismiss) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -145,51 +104,21 @@ internal fun AppleConfirmDialog(
                     )
                 }
 
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(0.5.dp)
-                        .background(Color.White.copy(alpha = 0.12f))
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxSize()
-                            .clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.cancel),
-                            color = Color.White.copy(alpha = 0.86f),
-                            fontFamily = LocalAppFontFamily.current,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                    Box(Modifier.size(width = 0.5.dp, height = 54.dp).background(Color.White.copy(alpha = 0.12f)))
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxSize()
-                            .clickable(onClick = onConfirm),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = confirmLabel,
-                            color = Color(0xFFFF6961),
-                            fontFamily = LocalAppFontFamily.current,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-            }
+        Row(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            com.darkxvenom.itune.ui.components.SheetButton(
+                text = stringResource(R.string.cancel),
+                modifier = Modifier.weight(1f),
+                onClick = onDismiss,
+            )
+            com.darkxvenom.itune.ui.components.SheetButton(
+                text = confirmLabel,
+                modifier = Modifier.weight(1f),
+                container = Color(0xFFFF453A),
+                onClick = onConfirm,
+            )
         }
     }
 }

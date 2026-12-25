@@ -12,6 +12,7 @@
 package com.darkxvenom.itune.ui.components
 
 
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.res.stringResource
 import android.os.Build
 import android.view.WindowManager
@@ -91,72 +92,9 @@ fun DeveloperNewsPopupDialog(
 
     val uriHandler = LocalUriHandler.current
 
-    val infiniteTransition = rememberInfiniteTransition(label = "news_pulse")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.08f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "newsPulseScale"
-    )
     // Originally created by DxV Studio ~~ Dark | Credits: DxV Studio, AirBeats, Dark — Licensed under GPL-3.0.
 
-    Dialog(
-        onDismissRequest = {
-            DeveloperNewsManager.dismissPopup(item.id, item.timestamp)
-        },
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true
-        )
-    ) {
-        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            dialogWindow?.let { win ->
-                win.setDimAmount(0.35f)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    win.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                }
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() }
-                ) { DeveloperNewsManager.dismissPopup(item.id, item.timestamp) },
-            contentAlignment = Alignment.Center
-        ) {
-            // Centered Pure Black Apple-styled Modal Dialog Card
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth(0.88f)
-                    .widthIn(max = 360.dp)
-                    .heightIn(max = 580.dp)
-                    .clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() }
-                    ) { /* Catch clicks inside */ }
-                    .shadow(
-                        elevation = 32.dp,
-                        shape = RoundedCornerShape(24.dp),
-                        ambientColor = Color.Black,
-                        spotColor = Color.Black
-                    )
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(AppleOledBlack)
-                    .border(
-                        width = 0.8.dp,
-                        color = Color.White.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(24.dp)
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+    ITuneSheet(onDismiss = { DeveloperNewsManager.dismissPopup(item.id, item.timestamp) }) {
                 // Scrollable Content Column (Image, Tag, Author, Title, Message)
                 Column(
                     modifier = Modifier
@@ -170,8 +108,9 @@ fun DeveloperNewsPopupDialog(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(170.dp)
-                                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                                .padding(10.dp)
+                                .aspectRatio(16f / 9f)
+                                .clip(RoundedCornerShape(24.dp))
                         ) {
                             AsyncImage(
                                 model = item.imageUrl,
@@ -179,41 +118,6 @@ fun DeveloperNewsPopupDialog(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
-                            // Gradient shadow at bottom of image
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(60.dp)
-                                    .align(Alignment.BottomCenter)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(Color.Transparent, AppleOledBlack)
-                                        )
-                                    )
-                            )
-
-                            // Tag badge
-                            val tagText = item.tag?.takeIf { it.isNotBlank() } ?: "Announcement"
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(14.dp)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(Color.Black.copy(alpha = 0.70f))
-                                    .border(0.6.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = tagText,
-                                    style = TextStyle(
-                                        fontFamily = LocalAppFontFamily.current,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 11.sp,
-                                        letterSpacing = 0.3.sp
-                                    ),
-                                    color = AppleMusicRed
-                                )
-                            }
                         }
                     } else {
                         Spacer(modifier = Modifier.height(24.dp))
@@ -222,7 +126,6 @@ fun DeveloperNewsPopupDialog(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .size(56.dp)
-                                .scale(pulseScale)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -274,7 +177,8 @@ fun DeveloperNewsPopupDialog(
                             val sdf = SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH)
                             sdf.format(Date(item.timestamp))
                         } catch (_: Exception) { "" }
-                        val authorDateStr = if (dateFormatted.isNotBlank()) "$authorName • $dateFormatted" else authorName
+                        val tagged = item.tag?.takeIf { it.isNotBlank() && !item.imageUrl.isNullOrBlank() } ?: authorName
+                        val authorDateStr = if (dateFormatted.isNotBlank()) "$tagged • $dateFormatted" else tagged
 
                         Text(
                             text = authorDateStr,
@@ -320,98 +224,29 @@ fun DeveloperNewsPopupDialog(
                     }
                 }
 
-                // Apple Alert Style Action Rows with 0.5.dp Dividers (matching AvatarSelectionDialog)
-                if (!item.actionUrl.isNullOrBlank()) {
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = Color.White.copy(alpha = 0.12f)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .clickable {
-                                try {
-                                    uriHandler.openUri(item.actionUrl)
-                                } catch (_: Exception) {}
-                                DeveloperNewsManager.dismissPopup(item.id, item.timestamp)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val dismiss = { DeveloperNewsManager.dismissPopup(item.id, item.timestamp) }
+                    if (!item.actionUrl.isNullOrBlank()) {
+                        SheetButton(
+                            text = item.actionText?.takeIf { it.isNotBlank() } ?: "Learn More",
+                            container = AppleMusicRed,
                         ) {
-                            Text(
-                                text = item.actionText?.takeIf { it.isNotBlank() } ?: "Learn More",
-                                color = AppleMusicRed,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontFamily = LocalAppFontFamily.current,
-                                letterSpacing = (-0.2).sp
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Icon(
-                                painter = painterResource(R.drawable.open_in_new),
-                                contentDescription = null,
-                                tint = AppleMusicRed,
-                                modifier = Modifier.size(15.dp)
-                            )
+                            try {
+                                uriHandler.openUri(item.actionUrl)
+                            } catch (_: Exception) {}
+                            dismiss()
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SheetButton(stringResource(R.string.ui_dismiss), Modifier.weight(1f)) { dismiss() }
+                        SheetButton(stringResource(R.string.ui_all_news), Modifier.weight(1f)) {
+                            dismiss()
+                            onNavigateToNews()
                         }
                     }
                 }
-
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = Color.White.copy(alpha = 0.12f)
-                )
-
-                // "All News" Button
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clickable {
-                            DeveloperNewsManager.dismissPopup(item.id, item.timestamp)
-                            onNavigateToNews()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.ui_all_news),
-                        color = AppleMusicRed,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFamily = LocalAppFontFamily.current,
-                        letterSpacing = (-0.2).sp
-                    )
-                }
-
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = Color.White.copy(alpha = 0.12f)
-                )
-
-                // "Dismiss" Button
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clickable {
-                            DeveloperNewsManager.dismissPopup(item.id, item.timestamp)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.ui_dismiss),
-                        color = Color(0xFF8E8E93),
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Normal,
-                        fontFamily = LocalAppFontFamily.current,
-                        letterSpacing = (-0.2).sp
-                    )
-                }
-            }
-        }
     }
 }

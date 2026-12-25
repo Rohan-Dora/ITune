@@ -2923,16 +2923,18 @@ private fun SettingsOptionPickerDialog(
         ) {
             picker.options.forEachIndexed { idx, option ->
                 val selected = option.value == picker.currentValue || option.label == picker.currentValue
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(if (selected) AppleMusicRed.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f))
                         .clickable {
                             haptics.play(Haptic.Select)
                             picker.onSelect(option.value)
                             onDismiss()
                         }
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -2958,26 +2960,14 @@ private fun SettingsOptionPickerDialog(
                         )
                     }
                 }
-                if (idx == picker.options.lastIndex) {
-                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
-                }
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .clickable { onDismiss() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(R.string.cancel),
-                color = Color(0xFF8E8E93),
-                fontSize = 16.5.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
+        com.darkxvenom.itune.ui.components.SheetButton(
+            text = stringResource(R.string.cancel),
+            modifier = Modifier.padding(12.dp),
+            onClick = onDismiss,
+        )
     }
 }
 
@@ -4012,51 +4002,7 @@ internal fun SettingsModalFrame(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-        ),
-    ) {
-        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect {
-            dialogWindow?.let { win ->
-                win.setDimAmount(0.28f)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    win.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                }
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth(0.86f)
-                    .widthIn(max = 350.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {}
-                    .shadow(28.dp, RoundedCornerShape(22.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color.Black)
-                    .border(0.75.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(22.dp)),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                content()
-            }
-        }
-    }
+    com.darkxvenom.itune.ui.components.ITuneSheet(onDismiss) { content() }
 }
 
 @Suppress("UNUSED_PARAMETER")
@@ -4467,7 +4413,8 @@ private fun buildSettingsSections(
                 SettingsEntry.Picker(
                     id = "volume_bar_side",
                     title = context.getString(R.string.settings_volume_bar),
-                    subtitle = context.getString(R.string.settings_shown_on_the_state_volumebarside_lowercase_edge),
+                    subtitle = context.getString(R.string.settings_shown_on_the_state_volumebarside_lowercase_edge)
+                        .replace("\${state.volumeBarSide.lowercase()}", state.volumeBarSide.lowercase()),
                     iconRes = R.drawable.volume_off,
                     keywords = listOf("volume", "bar", "left", "right", "side", "slider", "hud"),
                     currentValue = state.volumeBarSide,

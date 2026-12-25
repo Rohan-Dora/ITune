@@ -503,7 +503,6 @@ fun ITuneMusicPlayer(
 
     val isPlaying = MusicPlayerState.isPlaying
     val isLoading = MusicPlayerState.isLoading
-    val position = MusicPlayerState.positionMs
     val duration = MusicPlayerState.durationMs
 
     val isLyricsOpen = MusicPlayerState.lyricsOpen
@@ -657,8 +656,8 @@ fun ITuneMusicPlayer(
 
 
     val safeDuration = if (duration > 0) duration else (track.durationSec * 1000L).coerceAtLeast(1L)
-    val displayPos = if (isSeeking) seekPosition else position.coerceIn(0L, safeDuration)
-    val remaining = (safeDuration - displayPos).coerceAtLeast(0L)
+    // Position ticks often: read it only inside Ticking {} so the whole player does not recompose.
+    fun displayPos(): Long = if (isSeeking) seekPosition else MusicPlayerState.positionMs.coerceIn(0L, safeDuration)
     val currentArtUrl = track.thumbnailUrl?.highQualityThumbnail() ?: track.thumbnailUrl
     // The palette helper samples and caches the active cover, then smoothly transitions its accent.
     val artworkAccentColor = rememberArtworkPalette(
@@ -1036,9 +1035,10 @@ fun ITuneMusicPlayer(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
+                Ticking {
                 CanvasKineticLyricsOverlay(
                     lyrics = MusicPlayerState.lyrics,
-                    positionMs = displayPos,
+                    positionMs = displayPos(),
                     lyricsOffsetMs = MusicPlayerState.lyricsOffsetMs,
                     durationMs = safeDuration,
                     isPlaying = isPlaying,
@@ -1046,6 +1046,7 @@ fun ITuneMusicPlayer(
                     overlayAlpha = effectiveCanvasLyricsAlpha,
                     translatedLyrics = translationsBySong[track.id],
                 )
+                }
             }
         }
 
@@ -1525,8 +1526,9 @@ fun ITuneMusicPlayer(
                     Column {
                         // Send lyrics line comfortably below the artist, directly centered between artist and seekbar
                         Spacer(Modifier.height(lerpDp(1.dp, 10.dp, sp)))
+                    Ticking {
                     val lyricLines = MusicPlayerState.lyrics
-                    val lyricsPosition = (position + MusicPlayerState.lyricsOffsetMs).coerceAtLeast(0L)
+                    val lyricsPosition = (MusicPlayerState.positionMs + MusicPlayerState.lyricsOffsetMs).coerceAtLeast(0L)
                     val activeLyricIndex = remember(lyricLines, lyricsPosition) {
                         findPlayerLyricPreviewIndex(lyricLines, lyricsPosition)
                     }
@@ -1633,6 +1635,7 @@ fun ITuneMusicPlayer(
                             modifier = Modifier.size(11.dp),
                         )
                         }
+                    }
                     }
                 }
             }
@@ -1889,8 +1892,9 @@ fun ITuneMusicPlayer(
 
             // iOS Capsule Seek Bar (Exact same UI as Volume Slider, no waves)
             val isUpgradingTrack = MusicPlayerState.upgradingQuality && MusicPlayerState.upgradingTrackId == track.id
+            Ticking {
             IosCapsuleSeekSlider(
-                value = displayPos.toFloat(),
+                value = displayPos().toFloat(),
                 valueRange = 0f..safeDuration.toFloat(),
                 isSeeking = isSeeking,
                 isLoading = isLoading || isUpgradingTrack,
@@ -1923,6 +1927,7 @@ fun ITuneMusicPlayer(
                         }
                     }
             )
+            }
 
             Spacer(Modifier.height(6.dp))
 
@@ -1935,11 +1940,13 @@ fun ITuneMusicPlayer(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Ticking {
                 Text(
-                    text = formatTime(displayPos),
+                    text = formatTime(displayPos()),
                     style = MaterialTheme.typography.labelMedium.copy(fontFamily = SFProDisplay),
                     color = Color.White.copy(alpha = 0.75f)
                 )
+                }
 
                 // Center Dynamic Audio Engine & Quality Badge Pill (iMusic 128k / Dolby Atmos / 8D Audio / Bit-Perfect)
                 if (!settingsState.hideQualityTag) {
@@ -2043,11 +2050,13 @@ fun ITuneMusicPlayer(
                     Spacer(Modifier.weight(1f))
                 }
 
+                Ticking {
                 Text(
-                    text = "-${formatTime(remaining)}",
+                    text = "-${formatTime((safeDuration - displayPos()).coerceAtLeast(0L))}",
                     style = MaterialTheme.typography.labelMedium.copy(fontFamily = SFProDisplay),
                     color = Color.White.copy(alpha = 0.75f)
                 )
+                }
             }
 
             Spacer(Modifier.height(24.dp))
@@ -3676,3 +3685,9 @@ private fun PlayerStaticMeshBackground(
     )
 }
 
+
+/** A separate recomposition scope for UI that follows the playback position. */
+@Composable
+private fun Ticking(content: @Composable () -> Unit) {
+    content()
+}
