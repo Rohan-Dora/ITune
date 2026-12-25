@@ -663,7 +663,6 @@ private class DynamicIslandOverlayView(
     // Pre-allocated Paints, Rects & Paths
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val glassWashPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rimStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = 1.0f.dp
@@ -903,20 +902,7 @@ private class DynamicIslandOverlayView(
             .coerceAtMost(islandBounds.height() / 2f)
 
         // 2. Main Water-Bubble Base
-        // Translucent base washed with the song colour, so the pill reads as tinted glass.
-        val glassTint = if (cfg.adaptiveAlbumTint) dynamicAccentColor else cfg.accentColor
-        val r = Color.red(glassTint)
-        val g = Color.green(glassTint)
-        val b = Color.blue(glassTint)
-        bgPaint.color = Color.argb(218, r / 7, g / 7, b / 7)
         canvas.drawRoundRect(islandBounds, corner, corner, bgPaint)
-        glassWashPaint.shader = LinearGradient(
-            islandBounds.left, islandBounds.top, islandBounds.right, islandBounds.bottom,
-            intArrayOf(Color.argb(120, r, g, b), Color.argb(30, r, g, b), Color.argb(85, r, g, b)),
-            null,
-            Shader.TileMode.CLAMP,
-        )
-        canvas.drawRoundRect(islandBounds, corner, corner, glassWashPaint)
 
         // 3. Adaptive Album Ambient Tint inside bubble when expanded/blooming (zero alloc per-frame cache)
         if (cfg.adaptiveAlbumTint && cfg.liquidSheen && morphProgress > 0.08f) {

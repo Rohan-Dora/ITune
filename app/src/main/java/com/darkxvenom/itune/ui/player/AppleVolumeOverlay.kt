@@ -175,7 +175,7 @@ fun AppleSpeakerIcon(
 /**
  * 100% authentic Apple iOS volume capsule HUD anchored to the right screen edge.
  * Slides in with an organic spring animation from the right edge when hardware volume keys are pressed or volume is scrubbed,
- * features exact rounded rectangle corners (18.dp) and proportional height (~120.dp) matching Apple iOS / Sing slider,
+ * features exact rounded rectangle corners (18.dp) and a 180.dp tall track,
  * inverted-contrast masking, direct vertical drag adjustment, and automatically hides after 3.5s.
  */
 @Composable
@@ -254,7 +254,7 @@ fun AppleVolumeOverlay(
                 animationSpec = tween(durationMillis = 220),
             ),
         ) {
-            val capsuleHeight = 120.dp
+            val capsuleHeight = 180.dp
             val cornerRadius = 18.dp
 
             Box(
@@ -272,11 +272,6 @@ fun AppleVolumeOverlay(
                     .clip(RoundedCornerShape(cornerRadius))
                     .background(Color(0x55303032))
                     .background(Color.White.copy(alpha = 0.28f))
-                    .border(
-                        width = 0.75.dp,
-                        color = Color.White.copy(alpha = 0.22f),
-                        shape = RoundedCornerShape(cornerRadius),
-                    )
                     .pointerInput(context) {
                         detectDragGestures(
                             onDragStart = { offset ->
