@@ -131,27 +131,3 @@ jobs:
           generate_release_notes: true
           draft: false
           prerelease: false
-
-      - name: Upload Release APK to Telegram (Release Topic)
-        if: success()
-        continue-on-error: true
-        env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID || '-1004388752678' }}
-          THREAD_ID: ${{ secrets.RELEASE_THREAD_ID || '8' }}
-          VERSION: ${{ env.VERSION_NAME }}
-          APK_FILE: ${{ env.RELEASE_APK_FILE }}
-          RELEASE_TYPE: "Official Release"
-          RELEASE_URL: "https://github.com/d0x-dev/iTune/releases/latest"
-        run: |
-          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
-          if [ -n "$PREV_TAG" ]; then
-            CHANGELOG_TEXT=$(git log "${PREV_TAG}..HEAD" --pretty=format:"- %s" --no-merges | head -n 40)
-          else
-            CHANGELOG_TEXT=$(git log -n 25 --pretty=format:"- %s" --no-merges)
-          fi
-          if [ -z "$CHANGELOG_TEXT" ]; then
-            CHANGELOG_TEXT="- Routine performance improvements and bug fixes."
-          fi
-          pip install requests
-          CHANGELOG="$CHANGELOG_TEXT" python3 .github/scripts/upload_to_telegram.py

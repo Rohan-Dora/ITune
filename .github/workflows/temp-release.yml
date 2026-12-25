@@ -5,11 +5,6 @@ on:
     branches:
       - "**"
   workflow_dispatch:
-    inputs:
-      admin_chat_ids:
-        description: 'Comma-separated Telegram Admin Chat IDs to receive the APK in DM'
-        required: false
-        default: '8699611292,7335083822'
 
 concurrency:
   group: temp-release-${{ github.workflow }}-${{ github.ref }}
@@ -17,7 +12,7 @@ concurrency:
 
 jobs:
   build-temp-release:
-    name: Build & Send Temp Release APK
+    name: Build Temp Release APK
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -86,19 +81,3 @@ jobs:
           path: iTune-release-temp.apk
           if-no-files-found: error
           retention-days: 14
-
-      - name: Send APK to Admin DMs (No Topic)
-        continue-on-error: true
-        env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_IDS: ${{ inputs.admin_chat_ids || '8699611292,7335083822' }}
-          THREAD_ID: ""
-          VERSION: "${{ env.VERSION_NAME }} (Temp)"
-          APK_FILE: "iTune-release-temp.apk"
-          RELEASE_TYPE: "Temp Release"
-          CHANGELOG: "• Private temp signed release build for admin testing."
-          RELEASE_URL: "https://github.com/d0x-dev/iTune/actions/runs/${{ github.run_id }}"
-          PIN_MESSAGE: "false"
-        run: |
-          pip install requests
-          python3 .github/scripts/upload_to_telegram.py
