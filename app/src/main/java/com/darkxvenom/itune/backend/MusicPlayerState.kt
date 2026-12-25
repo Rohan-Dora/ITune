@@ -365,6 +365,12 @@ object MusicPlayerState : Player.Listener {
                             .maxSizePercent(0.12)
                             .build()
                     }
+                    .diskCache {
+                        coil.disk.DiskCache.Builder()
+                            .directory(appContext.cacheDir.resolve("image_cache"))
+                            .maxSizeBytes(80L * 1024 * 1024)
+                            .build()
+                    }
                     .crossfade(true)
                     .build()
                 Coil.setImageLoader(customLoader)

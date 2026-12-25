@@ -12,6 +12,7 @@
 package com.darkxvenom.itune.ui.home
 
 
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.ui.res.stringResource
 import com.darkxvenom.itune.R
 import com.darkxvenom.itune.ui.artist.components.backdrop.backdrops.layerBackdrop
@@ -1839,6 +1840,15 @@ fun HomeScreen(
                     derivedStateOf { flagshipWarmed || sheetMorph.progress.value > 0.0005f }
                 }
                 if (sheetComposed) {
+                    val sheetShowing by remember(sheetMorph) {
+                        derivedStateOf { sheetMorph.progress.value > FLAGSHIP_HANDOFF }
+                    }
+                    // Timed rather than progress-driven, so the fade stays visible after the spring lands.
+                    val sheetFade by animateFloatAsState(
+                        targetValue = if (sheetShowing) 1f else 0f,
+                        animationSpec = tween(if (sheetShowing) 120 else 450, easing = LinearOutSlowInEasing),
+                        label = "flagshipHandoff",
+                    )
                     val fallbackLeftPx = with(density) { FlagshipMiniHorizontalMargin.toPx() }
                     val fallbackWidthPx = (screenWidthPx - fallbackLeftPx * 2f).coerceAtLeast(1f)
                     val fallbackHeightPx = with(density) { FlagshipMiniHeight.toPx() }
@@ -1856,7 +1866,7 @@ fun HomeScreen(
                             .fillMaxSize()
                             .layout { measurable, constraints ->
                                 val placeable = measurable.measure(constraints)
-                                val visible = sheetMorph.progress.value > 0.0005f
+                                val visible = sheetMorph.progress.value > 0.0005f || sheetFade > 0.001f
                                 if (visible) {
                                     layout(placeable.width, placeable.height) {
                                         placeable.place(0, 0)
@@ -1866,8 +1876,7 @@ fun HomeScreen(
                                 }
                             }
                             .graphicsLayer {
-                                val t = (sheetMorph.progress.value / FLAGSHIP_HANDOFF).coerceIn(0f, 1f)
-                                alpha = if (sheetMorph.progress.value > 0.0005f) t * t * (3f - 2f * t) else 0f
+                                alpha = sheetFade
                             }
                             .sheetMorphDrag(
                                 morph = sheetMorph,
@@ -2239,5 +2248,5 @@ private fun HomeFeedShelfRow(
     }
 }
 
-/** Sheet progress below which the flagship player cross-fades into the mini player pill. */
-private const val FLAGSHIP_HANDOFF = 0.2f
+/** Sheet progress at which the flagship player starts cross-fading with the mini player pill. */
+private const val FLAGSHIP_HANDOFF = 0.02f

@@ -138,7 +138,9 @@ object MusicCacheManager {
     val totalStorageBytes = mutableLongStateOf(0L)
     val cachingEnabled = mutableStateOf(true)
     val cacheLyricsEnabled = mutableStateOf(true)
-    val maxCacheLimitMB = mutableLongStateOf(2048L) // 2 GB default
+    private const val DEFAULT_LIMIT_MB = 200L
+
+    val maxCacheLimitMB = mutableLongStateOf(DEFAULT_LIMIT_MB)
     val cacheQuality = mutableStateOf(QUALITY_HIGH)
 
     /** Target AAC bitrate in kbps for the quality, or null for High (best available, never re-encoded). */
@@ -169,10 +171,23 @@ object MusicCacheManager {
 
         cachingEnabled.value = prefs.getBoolean(KEY_ENABLED, true)
         cacheLyricsEnabled.value = prefs.getBoolean(KEY_CACHE_LYRICS, true)
-        maxCacheLimitMB.value = prefs.getLong(KEY_LIMIT_MB, 2048L)
+        maxCacheLimitMB.value = prefs.getLong(KEY_LIMIT_MB, DEFAULT_LIMIT_MB)
         cacheQuality.value = prefs.getString(KEY_QUALITY, QUALITY_HIGH) ?: QUALITY_HIGH
 
         loadIndex()
+        scope.launch(Dispatchers.IO) { deleteStaleTempFiles(app) }
+    }
+
+    /** Removes leftovers from downloads, updates, clips and sharing that are over a day old. */
+    private fun deleteStaleTempFiles(context: Context) {
+        val cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000
+        val folders = setOf("updates", "capture_work", "shared_images", "wrap_shares", "replay", "images")
+        val prefixes = listOf("itune_dl_", "itune_ogg_", "itune_clip_", "itune_img_", "player_tool_source_", "share_identify_")
+        val temp = context.cacheDir.listFiles().orEmpty()
+            .filter { it.name in folders || prefixes.any(it.name::startsWith) }
+            .flatMap { it.walkBottomUp().filter(File::isFile).toList() }
+        val partial = cacheDir.listFiles().orEmpty().filter { it.name.endsWith(".tmp") }
+        (temp + partial).filter { it.lastModified() < cutoff }.forEach { it.delete() }
     }
 
     private fun loadIndex() {

@@ -23,7 +23,7 @@ import java.io.File
 @UnstableApi
 object CanvasCache {
 
-    private const val CACHE_LIMIT_BYTES = 150L * 1024 * 1024
+    private const val CACHE_LIMIT_BYTES = 60L * 1024 * 1024
 
     @Volatile
     private var cache: SimpleCache? = null

@@ -129,7 +129,6 @@ import kotlin.math.sin
 private const val EdgeCoverFraction = 0.63f
 private const val FrostedEdgeFadeFraction = 0.22f
 private const val CoverSideFadeFraction = 0.20f
-private const val BackdropSolidAt = 0.18f
 
 private fun smoothstep(x: Float): Float {
     val t = x.coerceIn(0f, 1f)
@@ -497,8 +496,7 @@ fun FlagshipPlayerScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val sp = sheetProgressProvider().coerceIn(0f, 1f)
-                        alpha = smoothstep((sp / BackdropSolidAt).coerceIn(0f, 1f))
+                        alpha = 1f
                     }
                     .flagshipGlassBackdropCapture(glassState),
             ) {

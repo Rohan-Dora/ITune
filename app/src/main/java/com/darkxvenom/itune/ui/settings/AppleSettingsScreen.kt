@@ -5081,6 +5081,7 @@ private fun buildSettingsSections(
                 iconRes = R.drawable.ic_settings_storage,
                 keywords = listOf("storage", "limit", "cache", "mb", "gb", "evict"),
                 currentValue = when (MusicCacheManager.maxCacheLimitMB.longValue) {
+                    200L -> "200 MB"
                     500L -> "500 MB"
                     1024L -> "1 GB"
                     2048L -> "2 GB"
@@ -5089,6 +5090,7 @@ private fun buildSettingsSections(
                     else -> "Unlimited"
                 },
                 displayValue = when (MusicCacheManager.maxCacheLimitMB.longValue) {
+                    200L -> "200 MB"
                     500L -> context.getString(R.string.settings_text_03a001f575)
                     1024L -> context.getString(R.string.settings_text_33015e637f)
                     2048L -> context.getString(R.string.settings_text_d3b403ba96)
@@ -5098,15 +5100,17 @@ private fun buildSettingsSections(
                 },
                 description = context.getString(R.string.settings_maximum_disk_storage_allocated_for_offline_audio),
                 options = listOf(
+                    SettingsOptionChoice("200 MB", "Default, about 30 songs", value = "200 MB"),
                     SettingsOptionChoice(context.getString(R.string.settings_text_03a001f575), context.getString(R.string.settings_compact_cache_70_songs), value = "500 MB"),
                     SettingsOptionChoice(context.getString(R.string.settings_text_33015e637f), context.getString(R.string.settings_moderate_cache_150_songs), value = "1 GB"),
-                    SettingsOptionChoice(context.getString(R.string.settings_text_d3b403ba96), context.getString(R.string.settings_recommended_default_300_songs), value = "2 GB"),
+                    SettingsOptionChoice(context.getString(R.string.settings_text_d3b403ba96), "About 300 songs", value = "2 GB"),
                     SettingsOptionChoice(context.getString(R.string.settings_text_227edb6ac4), context.getString(R.string.settings_large_offline_collection_800_songs), value = "5 GB"),
                     SettingsOptionChoice(context.getString(R.string.settings_text_ca3389aabc), context.getString(R.string.settings_very_large_library_1_600_songs), value = "10 GB"),
                     SettingsOptionChoice(context.getString(R.string.settings_unlimited), context.getString(R.string.settings_never_evict_cached_songs), value = "Unlimited"),
                 ),
                 onSelect = { choice ->
                     val limitMb = when (choice) {
+                        "200 MB" -> 200L
                         "500 MB" -> 500L
                         "1 GB" -> 1024L
                         "2 GB" -> 2048L
