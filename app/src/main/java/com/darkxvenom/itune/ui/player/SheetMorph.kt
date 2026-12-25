@@ -11,6 +11,7 @@
 
 package com.darkxvenom.itune.ui.player
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.spring
@@ -96,7 +97,9 @@ class SheetMorph(
 
         val target = if (expand) 1f else 0f
         val velocityNorm = -velocityY / safeTravel
-        val releaseSpec = if (gentleSpring) {
+        val releaseSpec = if (gentleSpring && !expand) {
+            landSpec
+        } else if (gentleSpring) {
             val dist = abs(target - p).coerceAtLeast(0.01f)
             val toward = if (target > p) velocityNorm else -velocityNorm
             val omega = maxOf(GENTLE_SETTLE_OMEGA, if (toward > 0f) toward / dist else 0f)
@@ -120,6 +123,7 @@ class SheetMorph(
         val target = if (expanded) 1f else 0f
         if (progress.targetValue == target && (progress.isRunning || progress.value == target)) return
         val spec = when {
+            gentleSpring && !expanded -> landSpec
             gentleSpring -> gentleTapSpec
             expanded -> settleSpec
             else -> closeSpec
@@ -138,6 +142,8 @@ class SheetMorph(
         private const val GENTLE_MAX_OMEGA = 42f
         val settleSpec = spring<Float>(dampingRatio = 0.86f, stiffness = 650f, visibilityThreshold = 0.0005f)
         val closeSpec = spring<Float>(dampingRatio = 1f, stiffness = 650f, visibilityThreshold = 0.0005f)
+        // No fling velocity or overshoot: the window eases down until it is exactly the pill.
+        val landSpec = tween<Float>(durationMillis = 380, easing = CubicBezierEasing(0.25f, 0.8f, 0.25f, 1f))
         val gentleTapSpec = spring<Float>(dampingRatio = 1f, stiffness = 320f, visibilityThreshold = 0.001f)
     }
 }

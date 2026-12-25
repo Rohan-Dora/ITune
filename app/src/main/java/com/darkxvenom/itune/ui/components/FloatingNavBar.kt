@@ -324,7 +324,9 @@ fun FloatingNavBar(
                     .align(Alignment.Center)
                     .then(
                         if (glass) {
-                            Modifier.liquidGlass(RoundedCornerShape(percent = 50), backdropOverride = liquidGlassBackdrop)
+                            Modifier
+                            .liquidGlass(RoundedCornerShape(percent = 50), backdropOverride = liquidGlassBackdrop, edge = false)
+                            .glassRim(RoundedCornerShape(percent = 50))
                         } else {
                             Modifier
                                 .shadow(
@@ -334,7 +336,6 @@ fun FloatingNavBar(
                                     spotColor = Color.Black
                                 )
                                 .background(AppleGlassDock, shape = RoundedCornerShape(percent = 50))
-                                .border(0.75.dp, AppleGlassBorder, shape = RoundedCornerShape(percent = 50))
                         }
                     )
             )
@@ -368,7 +369,7 @@ fun FloatingNavBar(
                                             )
                                         }
                                     },
-                                    highlight = { Highlight.Default.copy(alpha = holdingProgress) },
+                                    highlight = null,
                                     shadow = { Shadow(alpha = holdingProgress) },
                                     layerBlock = {
                                         scaleX = 1f + 0.10f * holdingProgress
@@ -378,13 +379,8 @@ fun FloatingNavBar(
                                 )
                             } else if (glass) {
                                 Modifier
-                                    .liquidGlass(RoundedCornerShape(percent = 50), backdropOverride = liquidGlassBackdrop)
+                                    .liquidGlass(RoundedCornerShape(percent = 50), backdropOverride = liquidGlassBackdrop, edge = false)
                                     .background(Color.White.copy(alpha = 0.10f), RoundedCornerShape(percent = 50))
-                                    .border(
-                                        0.8.dp,
-                                        Brush.verticalGradient(listOf(Color.White.copy(0.30f), Color.White.copy(0.06f))),
-                                        RoundedCornerShape(percent = 50)
-                                    )
                             } else {
                                 Modifier
                                     .shadow(
@@ -415,18 +411,6 @@ fun FloatingNavBar(
                                             Color.White.copy(alpha = 0.10f),
                                             Color(0x35000000),
                                             Color.White.copy(alpha = 0.15f)
-                                        )
-                                    ),
-                                    shape = RoundedCornerShape(percent = 50)
-                                )
-                                .border(
-                                    width = 1.1.dp,
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.White.copy(alpha = 0.85f),
-                                            Color.White.copy(alpha = 0.45f),
-                                            Color.White.copy(alpha = 0.18f),
-                                            Color.White.copy(alpha = 0.38f)
                                         )
                                     ),
                                     shape = RoundedCornerShape(percent = 50)
@@ -527,10 +511,8 @@ fun FloatingNavBar(
                 .then(
                     if (glass) {
                         Modifier
-                            .liquidGlass(CircleShape, backdropOverride = liquidGlassBackdrop)
-                            .then(
-                                if (isSearchActive) Modifier.border(0.75.dp, AppleMusicRed.copy(alpha = 0.60f), CircleShape) else Modifier
-                            )
+                            .liquidGlass(CircleShape, backdropOverride = liquidGlassBackdrop, edge = false)
+                            .glassRim(CircleShape)
                     } else {
                         Modifier
                             .shadow(
@@ -542,11 +524,6 @@ fun FloatingNavBar(
                             .clip(CircleShape)
                             .background(
                                 if (isSearchActive) Color(0xFF28282B) else AppleGlassDock
-                            )
-                            .border(
-                                width = 0.75.dp,
-                                color = if (isSearchActive) AppleMusicRed.copy(alpha = 0.60f) else AppleGlassBorder,
-                                shape = CircleShape
                             )
                     }
                 )

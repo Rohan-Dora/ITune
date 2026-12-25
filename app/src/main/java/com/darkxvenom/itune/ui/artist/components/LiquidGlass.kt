@@ -113,11 +113,12 @@ fun Modifier.liquidGlass(
     surfaceTint: Color? = null,
     backdropOverride: Backdrop? = null,
     blurStrengthPx: Float = 25f,
+    edge: Boolean = true,
 ): Modifier {
     if (!isGlassSupported()) return this
     if (LocalReduceDynamicBlur.current) {
         return background(MaterialTheme.colorScheme.surface, shape)
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+            .then(if (edge) Modifier.border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape) else Modifier)
     }
     val glassPerformance = LocalGlassPerformance.current
     val backdrop = backdropOverride ?: LocalAppBackdrop.current
@@ -151,7 +152,7 @@ fun Modifier.liquidGlass(
                 )
             }
         },
-        highlight = { Highlight.Default },
+        highlight = if (edge) { { Highlight.Default } } else null,
         shadow = { Shadow.Default },
         onDrawSurface = {
             drawRect(color = surfaceTintColor, size = size)

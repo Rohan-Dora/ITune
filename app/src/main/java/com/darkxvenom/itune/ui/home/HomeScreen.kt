@@ -2249,4 +2249,4 @@ private fun HomeFeedShelfRow(
 }
 
 /** Sheet progress at which the flagship player starts cross-fading with the mini player pill. */
-private const val FLAGSHIP_HANDOFF = 0.02f
+private const val FLAGSHIP_HANDOFF = 0.001f

@@ -11,7 +11,8 @@
 
 package com.darkxvenom.itune.ui.player.flagship
 
-import com.darkxvenom.itune.ui.components.glassRim
+import com.darkxvenom.itune.ui.components.rememberSongTint
+import com.darkxvenom.itune.ui.components.songGlass
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -107,6 +108,7 @@ fun FlagshipMiniPlayerBar(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val artUrl = track.thumbnailUrl?.highQualityThumbnail() ?: track.thumbnailUrl
+    val songTint = rememberSongTint(artUrl)
     val playbackState = MusicPlayerState.playbackState
     val nextCycle = remember { FlagshipSkipCycleState() }
 
@@ -165,19 +167,19 @@ fun FlagshipMiniPlayerBar(
                         .then(
                             if (liquidGlassBackdrop != null) {
                                 Modifier
-                                    .liquidGlass(pillShape, backdropOverride = liquidGlassBackdrop)
-                                    .glassRim(pillShape)
+                                    .liquidGlass(pillShape, backdropOverride = liquidGlassBackdrop, edge = false)
                             } else {
                                 Modifier.flagshipFrostedChromeGlass(
                                     shape = pillShape,
                                     tintColor = Color(0xFF131313),
                                     tintAlpha = 0.94f,
-                                    outlineAlpha = 0.06f,
+                                    outlineAlpha = 0f,
                                     outlineWidthPx = 2f,
                                     grainAlpha = 0.45f,
                                 )
                             },
                         )
+                        .songGlass(songTint, pillShape)
                         .clip(pillShape)
                         .clickable(
                             interactionSource = pillInteraction,

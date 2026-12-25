@@ -11,7 +11,6 @@
 
 package com.darkxvenom.itune.ui.player.flagship
 
-import androidx.compose.ui.draw.drawWithContent
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -463,28 +462,6 @@ fun FlagshipPlayerScreen(
                     sheetClipShape.cornerPx = cornerPx
                     shape = sheetClipShape
                     clip = sp < 0.999f || cornerPx > 0.5f
-                }
-                // Glass edge that travels with the morphing window.
-                .drawWithContent {
-                    drawContent()
-                    val sp = sheetProgressProvider().coerceIn(0f, 1f)
-                    if (sp < 0.999f) {
-                        val corner = lerp(FlagshipMiniCornerRadius, 0.dp, smoothstep((sp / 0.85f).coerceIn(0f, 1f))).toPx()
-                        val top = lerpF(miniTopPx, 0f, sp)
-                        val height = lerpF(miniHeightActualPx, fullHeightPx, sp)
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                listOf(Color.White.copy(alpha = 0.40f), Color.White.copy(alpha = 0.08f)),
-                                startY = top,
-                                endY = top + height,
-                            ),
-                            topLeft = Offset(lerpF(miniLeftPx, 0f, sp), top),
-                            size = Size(lerpF(miniWidthPx, fullWidthPx, sp), height),
-                            cornerRadius = CornerRadius(corner, corner),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
-                            alpha = 1f - sp,
-                        )
-                    }
                 }
                 .toggleCanvasControlsOnTap(
                     enabled = canMinimizePlayer,

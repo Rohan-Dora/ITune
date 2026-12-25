@@ -97,6 +97,8 @@ fun FloatingMiniPlayer(
     }
     // Originally created by DxV Studio ~~ Dark | Credits: DxV Studio, AirBeats, Dark — Licensed under GPL-3.0.
 
+    val songTint = rememberSongTint(realTrack?.thumbnailUrl?.highQualityThumbnail())
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -105,8 +107,7 @@ fun FloatingMiniPlayer(
             .then(
                 if (liquidGlassBackdrop != null) {
                     Modifier
-                        .liquidGlass(CircleShape, backdropOverride = liquidGlassBackdrop)
-                        .glassRim(CircleShape)
+                        .liquidGlass(CircleShape, backdropOverride = liquidGlassBackdrop, edge = false)
                 } else {
                     Modifier
                         .shadow(
@@ -125,9 +126,9 @@ fun FloatingMiniPlayer(
                                 )
                             )
                         )
-                        .border(0.75.dp, AppleGlassBorder, CircleShape)
                 }
             )
+            .songGlass(songTint, CircleShape)
             .clip(CircleShape)
             .clickable { onClick() }
             .padding(start = 10.dp, end = 8.dp),
